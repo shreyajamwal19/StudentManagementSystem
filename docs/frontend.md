@@ -5,8 +5,10 @@ Change marks (workflow stage bar, only valid actions enabled, a security-demo to
 Check for tampering (verify + tamper demo with an Undo button), Results (T1-T6 table with plain explanations and a speed comparison). The System A / System B switch is at the top right.
 
 ```bash
-# terminal 1: backend (env: PG*, JWT_SECRET, ACCOUNTS_PASSWORD, PSEUDONYM_PEPPER; add DEMO_MODE=1 to enable the tamper demo)
-cd backend && uvicorn app.main:app --port 8000
+# terminal 1 (project folder): checks database, blockchain and signer password, then starts the backend with the tamper demo ON
+./scripts/start_backend.sh            # DEMO_MODE=0 ./scripts/start_backend.sh to disable the demo
+# if it says the signer password is WRONG:
+python3 scripts/find_accounts_password.py   # tries passwords from your shell history, never prints them, saves the match to secrets/.accounts_password
 # terminal 2
 cd frontend && npm install && npm run dev        # http://localhost:5173 (proxies /api and /auth to :8000; VITE_API overrides)
 npm test                                         # 3 render tests with a mocked API

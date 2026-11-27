@@ -40,7 +40,7 @@ export PGHOST=localhost PGDATABASE=academic_records PGUSER=academic_app PGPASSWO
        PSEUDONYM_PEPPER=$(python3 -c "import secrets;print(secrets.token_hex(32))") ACCOUNTS_PASSWORD=... JWT_SECRET=$(python3 -c "import secrets;print(secrets.token_hex(32))")
 ./scripts/run_all.sh --smoke                                # import, deploy, anchor, tests, T1-T6, provenance, smoke benchmark
 ```
-Then `scripts/seed_users.py`, `uvicorn app.main:app` (in `backend/`), and `cd frontend && npm install && npm run dev`.
+Then `scripts/seed_users.py`, `./scripts/start_backend.sh` (checks DB, Besu and signer password first; `scripts/find_accounts_password.py` helps if the password is wrong), and `cd frontend && npm install && npm run dev`.
 
 ## Security rules
 No secrets, keys, `.env` files or tokens are committed (`.gitignore` + pre-commit scan). Authenticate to GitHub with `gh auth login` or a credential manager, never a token in a remote URL.
