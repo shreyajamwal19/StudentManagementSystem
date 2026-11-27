@@ -3,7 +3,7 @@
 A proof of concept comparing a **conventional database-only system (System A)** with a **PostgreSQL + Hyperledger Besu system (System B)**
 for tamper-evident academic records. Not a production university ERP. Blockchain complements cloud/database storage; marks never go on-chain, only hashes.
 
-## What is implemented (all verified by tests/experiments run in the development sandbox)
+## What is implemented (developed and tested in a sandbox; the full-scale runs were done by the author on a Mac)
 | Part | Status |
 |---|---|
 | PostgreSQL schema + import of the 50,000-record CSV into identical System A / System B tables | done, verified (`experiments/results/import_verification.json`) |

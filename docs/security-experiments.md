@@ -23,6 +23,5 @@ How to read this honestly:
 - Notes: the trigger-based marks <= max check means in-range tampering values are used (e.g. 14.7 -> 13.7), not 75 -> 95.
 
 ## Initial batch anchoring (`scripts/anchor_initial.py`, `scripts/summarize_anchoring.py`)
-Resumable and crash-safe (reconciles a batch that reached the chain but was not recorded in the DB). In the 4 GB / 1 CPU development sandbox only
-part of the dataset was anchored (see `experiments/results/initial_anchoring.json`, field `anchoring_complete`); run the script on your machine to anchor all 50,000 records
-and re-run the summarizer. Sandbox timings are not benchmark numbers.
+Resumable and crash-safe (reconciles a batch that reached the chain but was not recorded in the DB). All 50,000 records were anchored on the author's Mac and verified
+by `scripts/audit_blockchain.py` (current and historical versions, 0 mismatches, PASS, as reported by the author). The `initial_anchoring.json` in the repository is an earlier partial sandbox summary; re-run `summarize_anchoring.py` locally to refresh it.
