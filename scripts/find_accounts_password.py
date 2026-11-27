@@ -8,7 +8,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
 ap.add_argument("--history", action="append"); ap.add_argument("--keystore-dir", default=str(ROOT / "secrets/keystore"))
 ap.add_argument("--out", default=str(ROOT / "secrets/.accounts_password")); a = ap.parse_args()
-hist = a.history or [str(pathlib.Path.home() / ".zsh_history"), str(pathlib.Path.home() / ".bash_history")]
+home = pathlib.Path.home()
+import glob
+hist = a.history or ([str(home / ".zsh_history"), str(home / ".bash_history")] + sorted(glob.glob(str(home / ".zsh_sessions" / "*"))))   # macOS keeps one history file per terminal session
 ks_file = pathlib.Path(a.keystore_dir) / "admin1.json"
 if not ks_file.exists():
     sys.exit(f"Keystore not found: {ks_file}. Run from the project folder, or pass --keystore-dir.")
@@ -20,8 +22,11 @@ for h in hist:
     if not p.exists(): continue
     for line in p.read_text(errors="ignore").splitlines():
         for m in pat.finditer(line):
+            single, double, bare = m.groups()
             v = next(g for g in m.groups() if g is not None)
-            if v and v not in cands and "$" not in v: cands.append(v)
+            if not v or v in cands: continue
+            if "$" in v and single is None: continue          # unquoted/double-quoted $ would have been expanded by the shell
+            cands.append(v)
 print(f"Found {len(cands)} candidate password(s) in your shell history; testing (about 1 second each)...")
 for v in cands[::-1][:100]:          # newest first
     try:
