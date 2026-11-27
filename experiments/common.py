@@ -78,7 +78,7 @@ class ExperimentEnv:
     def _anchor(self):
         os.environ.update({k: self.env[k] for k in ("KEYSTORE_DIR", "ACCOUNTS_PASSWORD", "DEPLOYMENT_FILE", "PSEUDONYM_PEPPER")})
         from app.chain import Chain, STATUS_ID
-        from app.hashing import b32_ascii, marks_hash, record_key
+        from app.hashing import ZERO_HASH, b32_ascii, marks_hash, record_key
         self.chain = Chain()
         if not self.anchor_records:
             return
@@ -88,9 +88,16 @@ class ExperimentEnv:
             cur.execute("SELECT m.record_id, s.pseudonym, m.course_id, m.assessment_id, m.marks_obtained, m.status, v.record_hash FROM marks_b m "
                         "JOIN students s USING(student_id) JOIN record_versions_b v ON v.record_id=m.record_id AND v.version_no=1 "
                         "WHERE m.record_id = ANY(%s) AND m.version_no=1", (ids,))
+            fetched = cur.fetchall()
             items = [(record_key(r[0]), bytes.fromhex(r[1]), b32_ascii(r[2]), b32_ascii(r[3]),
-                      bytes.fromhex(marks_hash(self.env["PSEUDONYM_PEPPER"], r[0], r[4])), bytes.fromhex(r[6]), STATUS_ID[r[5]]) for r in cur.fetchall()]
-            self.chain.import_batch(items)
+                      bytes.fromhex(marks_hash(self.env["PSEUDONYM_PEPPER"], r[0], r[4])), bytes.fromhex(r[6]), STATUS_ID[r[5]]) for r in fetched]
+            res = self.chain.import_batch(items)
+            # the copied DB may hold anchor rows from the MAIN contract: replace them with this run's transaction so evidence matches this chain
+            cur.execute("DELETE FROM chain_anchor WHERE record_id = ANY(%s) AND version_no=1", ([r[0] for r in fetched],))
+            for r in fetched:
+                cur.execute("INSERT INTO chain_anchor (record_id, version_no, action, record_hash, prev_hash, tx_hash, block_number, actor_address, batch_id, submit_ms, confirm_ms) "
+                            "VALUES (%s,1,'IMPORT',%s,%s,%s,%s,%s,'experiment-import',%s,%s)",
+                            (r[0], r[6], ZERO_HASH, res["tx_hash"], res["block_number"], res["actor_address"], res["submit_ms"], res["confirm_ms"]))
         self.anchored = len(self.anchor_records)
 
     def _start_server(self):

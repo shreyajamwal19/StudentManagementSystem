@@ -9,3 +9,5 @@ actor (role-specific Besu signer), block timestamp, Besu transaction id, and the
 each `prevHash` equals the previous version's hash of the same record, all 12 transaction ids are distinct.
 
 Note: the spec's 72 -> 76 example exceeds the dataset's maximum marks (at most 50), so the same +4 correction is shown as 42.0 -> 46.0.
+
+Note: the isolated experiment environment now records its own import transaction for each anchored record, so version 1's transaction id and block in the output belong to the same contract and chain as versions 2-12.
