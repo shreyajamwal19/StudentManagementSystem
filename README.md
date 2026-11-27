@@ -13,11 +13,17 @@ for tamper-evident academic records. Not a production university ERP. Blockchain
 | System B: SHA-256 canonical hashing, web3.py anchoring, verification API, tamper detection | done, 10 tests on Besu (31 backend tests total) |
 | Security experiments T1-T6 on both systems | done (`experiments/results/security_results.*`) |
 | Provenance experiment + diagram (`Fig_Provenance.png`) | done |
-| Benchmark harness, analysis, `Fig_Performance.png` generator | done, smoke-tested only |
+| Benchmark (final2): workloads 100/500/1000/2500/3000, 10 runs each, both systems 100% success | done (`experiments/results/performance_summary_final2.csv`, `experiments/figures/Fig_Performance_final2.png`) |
+| Full import + anchoring of all 50,000 records and blockchain audit (`scripts/audit_blockchain.py`, history included) | done by the author on a Mac: 0 mismatches, PASS (audit output not committed) |
 | Minimal React dashboard | done (build + render tests; not browser-tested) |
-| Anchoring all 50,000 records, full benchmark, cloud demo, Docker packaging | **pending, needs your machine** (see `docs/reproducibility.md`) |
+| Cloud demo, Docker packaging of Besu | optional / pending (see `docs/reproducibility.md`) |
 
 Deviation from the original plan: the backend is Python/FastAPI with web3.py (instead of Spring Boot/Web3j) because Maven Central was unreachable in the development sandbox. Confirm with your supervisor and state it in the paper.
+
+## Headline results (final2, author's Mac)
+System A: about 13 ms average latency, about 300 TPS. System B: about 2.0 s average latency and about 2.0 TPS, flat across workloads, 100% success for both.
+B's latency is one 2-second QBFT block period (each request waits for block confirmation) and its throughput is capped by block time and the client concurrency used;
+this is a closed-loop test, so ~2 TPS is not the network's maximum capacity. The planned 5,000 workload was run as 3,000. The cost buys tamper detection (T3, T4) that A cannot provide (`docs/security-experiments.md`).
 
 ## Layout
 `backend/` FastAPI app + tests · `contracts/` Solidity, compile/deploy, tests · `besu-network/` QBFT config and scripts · `frontend/` dashboard ·

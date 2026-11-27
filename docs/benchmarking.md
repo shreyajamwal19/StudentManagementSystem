@@ -21,3 +21,8 @@ Raw files go to `experiments/results/raw/` (git-ignored because of size; keep th
 `performance_summary_smoke.csv` and the `*_smoke.png` figures come from a tiny run (workloads 50 and 100, 2 runs) on the 1-CPU / 4 GB development sandbox with the load generator, API, PostgreSQL and
 four Besu validators on the same CPU. They only prove the pipeline works. Do not cite them. Run the full benchmark on your machine and report that hardware.
 Observed in the smoke run: System A ~30 TPS and ~250 ms; System B ~3-4 TPS and ~2 s, dominated by blockchain confirmation (one 2 s block period). This is the expected cost of waiting for a confirmed block per transaction.
+
+
+## Final results
+Final run (`final2`, author's Mac): workloads 100, 500, 1000, 2500, 3000 x 10 runs, 100% success in both systems. See `experiments/results/performance_summary_final2.csv` and `experiments/figures/Fig_Performance_final2.png`.
+The dashboard shows this file automatically. The smoke-test notes above are historical (development sandbox).
