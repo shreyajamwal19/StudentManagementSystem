@@ -28,7 +28,10 @@ class MarksServiceB(MarksService):
         """The database row must still match the hash anchored on Besu; otherwise refuse to build on a tampered record."""
         t0 = time.perf_counter()
         db_hash = self._hash_of(cur, rec)
-        chain_hash = get_chain().latest_hash(record_key(rec["record_id"])).hex()
+        try:
+            chain_hash = get_chain().latest_hash(record_key(rec["record_id"])).hex()
+        except Exception as e:
+            raise ApiError(503, f"Blockchain unavailable: {type(e).__name__}. Is Besu running and DEPLOYMENT_FILE correct?")
         t["verify_ms"] += (time.perf_counter() - t0) * 1000
         if db_hash != chain_hash:
             raise ApiError(409, "INTEGRITY MISMATCH DETECTED: database record differs from the version anchored on the blockchain")
@@ -46,6 +49,10 @@ class MarksServiceB(MarksService):
                                         bytes.fromhex(marks_hash(pepper(), after["record_id"], after["marks_obtained"])), bytes.fromhex(rhash))
         except ChainError as e:
             raise ApiError(409, f"Blockchain rejected the transaction: {e}")
+        except ApiError:
+            raise
+        except Exception as e:
+            raise ApiError(503, f"Blockchain unavailable: {type(e).__name__}: {e}")
         t["submit_ms"] += r["submit_ms"]; t["confirm_ms"] += r["confirm_ms"]
         cur.execute("INSERT INTO chain_anchor (record_id, version_no, action, record_hash, prev_hash, tx_hash, block_number, actor_address, submit_ms, confirm_ms) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -57,7 +64,11 @@ class MarksServiceB(MarksService):
     def verify(self, u: User, record_id: str) -> dict:
         self.get(u, record_id)                                     # same visibility rules as reads
         t0 = time.perf_counter()
-        chain = get_chain(); key = record_key(record_id)
+        try:
+            chain = get_chain()
+        except Exception as e:
+            raise ApiError(503, f"Blockchain unavailable: {type(e).__name__}")
+        key = record_key(record_id)
         with connection() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
             rec = self._fetch(cur, record_id)
             db_hash = self._hash_of(cur, rec)
@@ -65,8 +76,11 @@ class MarksServiceB(MarksService):
             versions = cur.fetchall()
             cur.execute("SELECT pseudonym FROM students WHERE student_id=%s", (rec["student_id"],))
             ps = cur.fetchone()["pseudonym"]
-        n = chain.history_length(key)
-        chain_hash = chain.latest_hash(key).hex()
+        try:
+            n = chain.history_length(key)
+            chain_hash = chain.latest_hash(key).hex()
+        except Exception as e:
+            raise ApiError(503, f"Blockchain unavailable: {type(e).__name__}")
         bad = []
         for i in range(max(n, len(versions))):
             if i >= n or i >= len(versions):

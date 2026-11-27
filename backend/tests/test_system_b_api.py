@@ -158,3 +158,29 @@ def test_demo_tamper_is_off_by_default_then_detected_when_enabled(client, tok, b
     r = client.post("/api/b/demo/tamper", json=body, headers=tok["admin1"]); assert r.status_code == 200, r.text
     assert sql(b_env, "SELECT count(*) FROM audit_log WHERE record_id=%s AND system='B'", rid).fetchone()[0] == 0    # leaves no trace in the app
     assert verify(client, tok, rid)["result"] == "INTEGRITY_MISMATCH"
+
+# ---------- clear errors instead of crashes ----------
+def test_wrong_accounts_password_gives_clear_error_and_changes_nothing(client, tok, b_env, monkeypatch):
+    from app import service_b
+    from app.chain import Chain
+    bad = Chain()
+    monkeypatch.setattr(service_b, "get_chain", lambda: bad)
+    monkeypatch.setenv("ACCOUNTS_PASSWORD", "definitely-wrong-password")
+    rid = rid_of(b_env, "Entered", i=6)
+    before = row(b_env.db, rid, "marks_b"); n = hist_len(b_env, rid)
+    r = act(client, tok["fac01"], rid, "update_marks", marks="3.0")
+    assert r.status_code == 409 and "ACCOUNTS_PASSWORD" in r.text, r.text
+    assert row(b_env.db, rid, "marks_b") == before and hist_len(b_env, rid) == n
+
+def test_blockchain_down_returns_503_not_a_crash(client, tok, b_env, monkeypatch):
+    from app import service_b
+    class Dead:
+        def latest_hash(self, k): raise ConnectionError("down")
+        def history_length(self, k): raise ConnectionError("down")
+    monkeypatch.setattr(service_b, "get_chain", lambda: Dead())
+    rid = rid_of(b_env, "Entered", i=7)
+    before = row(b_env.db, rid, "marks_b")
+    r = act(client, tok["fac01"], rid, "update_marks", marks="3.0")
+    assert r.status_code == 503 and "Blockchain unavailable" in r.text, r.text
+    assert row(b_env.db, rid, "marks_b") == before
+    assert client.get(f"/api/b/records/{rid}/verify", headers=tok["mod1"]).status_code == 503

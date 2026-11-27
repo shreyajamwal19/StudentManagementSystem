@@ -44,8 +44,13 @@ class Chain:
                 pw = os.environ.get("ACCOUNTS_PASSWORD")
                 if not pw:
                     raise ChainError("ACCOUNTS_PASSWORD is not set")
-                ks = json.loads((self.keystore_dir / f"{name}.json").read_text())
-                self._accounts[name] = Account.from_key(Account.decrypt(ks, pw))
+                f = self.keystore_dir / f"{name}.json"
+                if not f.exists():
+                    raise ChainError(f"signer keystore not found: {f}")
+                try:
+                    self._accounts[name] = Account.from_key(Account.decrypt(json.loads(f.read_text()), pw))
+                except ValueError:
+                    raise ChainError(f"ACCOUNTS_PASSWORD does not match the keystore of signer '{name}' (wrong password?)")
             return self._accounts[name]
 
     def _next_nonce(self, acct) -> int:
