@@ -24,6 +24,8 @@ const ACTIONS = {
 
 function friendly(e) {
   const m = String(e.message || e);
+  if (m === "Failed to fetch" || m.includes("NetworkError")) return "Cannot reach the backend, or it crashed. Look at the backend terminal for the error, then restart it with ./scripts/start_backend.sh";
+  if (m.startsWith("503")) return `The blockchain or database is not available. (${m.slice(5)})`;
   if (m.startsWith("403")) return `Blocked: you are not allowed to do this. (${m.slice(5)})`;
   if (m.startsWith("409")) return `Blocked: not allowed in the record's current state. (${m.slice(5)})`;
   if (m.startsWith("422")) return `Invalid input. (${m.slice(5)})`;
