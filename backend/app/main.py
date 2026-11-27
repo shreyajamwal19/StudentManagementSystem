@@ -69,15 +69,20 @@ def exp_security(u: User = Depends(current_user)):
         raise HTTPException(404, "Run experiments/security/run_security_experiments.py first")
     return json.loads(f.read_text())
 
+def _perf_file():
+    """Prefer the final benchmark summary, then the default name, then the smoke test."""
+    d = ROOT / "experiments/results"
+    for name, smoke in (("performance_summary_final2.csv", False), ("performance_summary.csv", False), ("performance_summary_smoke.csv", True)):
+        if (d / name).exists():
+            return d / name, smoke
+    return None, False
+
 @app.get("/api/experiments/performance")
 def exp_performance(u: User = Depends(current_user)):
-    f = ROOT / "experiments/results/performance_summary.csv"
-    smoke = False
-    if not f.exists():
-        f = ROOT / "experiments/results/performance_summary_smoke.csv"; smoke = True
-    if not f.exists():
+    f, smoke = _perf_file()
+    if f is None:
         raise HTTPException(404, "Run experiments/benchmark first")
-    return {"smoke_test_only": smoke, "rows": list(csv.DictReader(f.open()))}
+    return {"smoke_test_only": smoke, "source": f.name, "rows": list(csv.DictReader(f.open()))}
 
 def build_router(system: str, svc: Optional[MarksService] = None) -> APIRouter:
     svc = svc or MarksService(system)
