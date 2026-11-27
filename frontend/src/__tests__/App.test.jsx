@@ -20,30 +20,51 @@ beforeEach(() => {
   });
 });
 
-test("login, search, select, history and mismatch display", async () => {
+async function signIn() {
   render(<App />);
-  fireEvent.change(screen.getByPlaceholderText(/username/i), { target: { value: "admin1" } });
-  fireEvent.change(screen.getByPlaceholderText("password"), { target: { value: "x" } });
+  fireEvent.change(screen.getByPlaceholderText(/fac01/i), { target: { value: "admin1" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "x" } });
   fireEvent.click(screen.getByText("Sign in", { selector: "button" }));
-  await screen.findByText(/Blockchain \(Hyperledger Besu/);
-  expect(screen.getByText("20260")).toBeTruthy();
-  fireEvent.click(screen.getByText("Student records"));
-  fireEvent.click(screen.getByText("Search"));
-  const row = await screen.findByText("REC000001");
-  fireEvent.click(row);
-  fireEvent.click(screen.getByText("Transaction history"));
-  await screen.findByText("IMPORT");
-  fireEvent.click(screen.getByText("Integrity verification"));
-  fireEvent.click(await screen.findByText("Verify against blockchain"));
-  await screen.findByText(/INTEGRITY MISMATCH DETECTED/);
-  expect(screen.getByText(/Tamper & verify/)).toBeTruthy();   // demo tamper enabled for admin when DEMO_MODE
+  await screen.findByText(/The idea in one minute/);
+}
+
+test("home explains the idea, then records -> workflow -> trail -> mismatch", async () => {
+  await signIn();
+  expect(await screen.findByText("20260", { exact: false })).toBeTruthy();
+  fireEvent.click(screen.getByText("Find records", { selector: "nav button" }));
+  fireEvent.click(await screen.findByText("Open"));
+  await screen.findByText(/Record REC000001/);
+  expect(screen.getByText("Lock (final)")).toBeTruthy();                       // exam admin action is listed
+  fireEvent.click(screen.getByText("Blockchain trail", { selector: "nav button" }));
+  await screen.findByText(/Step 1: import/);
+  fireEvent.click(screen.getByText("Check for tampering", { selector: "nav button" }));
+  fireEvent.click(await screen.findByText("Check this record"));
+  await screen.findByText(/TAMPERING DETECTED/);
+  expect(screen.getByText("Secretly change database")).toBeTruthy();           // demo panel enabled for admin in demo mode
+});
+
+test("security demo toggle shows forbidden actions and refusal message is friendly", async () => {
+  routes["POST /api/b/records/REC000001/actions/update_marks"] = () => { throw new Error("x"); };
+  global.fetch = vi.fn(async (url, opts = {}) => {
+    const key = `${opts.method || "GET"} ${url.split("?")[0]}`;
+    if (key.endsWith("/actions/update_marks")) return { ok: false, status: 403, json: async () => ({ detail: "Action 'update_marks' requires role FACULTY" }) };
+    const h = routes[key]; if (!h) return { ok: false, status: 404, json: async () => ({ detail: "none" }) };
+    return { ok: true, status: 200, json: async () => h() };
+  });
+  await signIn();
+  fireEvent.click(screen.getByText("Find records", { selector: "nav button" }));
+  fireEvent.click(await screen.findByText("Open"));
+  await screen.findByText(/Record REC000001/);
+  fireEvent.click(screen.getByLabelText(/Try things I should/));
+  fireEvent.click(screen.getByText("Change marks", { selector: "button:not(nav button)" }));
+  await screen.findByText(/Blocked: you are not allowed/);
 });
 
 test("failed login shows an error and keeps the sign-in form", async () => {
   global.fetch = vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ detail: "Invalid credentials" }) }));
   render(<App />);
-  fireEvent.change(screen.getByPlaceholderText(/username/i), { target: { value: "x" } });
-  fireEvent.change(screen.getByPlaceholderText("password"), { target: { value: "y" } });
+  fireEvent.change(screen.getByPlaceholderText(/fac01/i), { target: { value: "x" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "y" } });
   fireEvent.click(screen.getByText("Sign in", { selector: "button" }));
-  await waitFor(() => expect(screen.getByText(/401: Invalid credentials/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Please sign in again/)).toBeTruthy());
 });
