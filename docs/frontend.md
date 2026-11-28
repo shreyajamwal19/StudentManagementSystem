@@ -1,6 +1,6 @@
 # Dashboard (React + Vite + Tailwind)
 
-Plain-language research dashboard in `frontend/`. Tabs: Home (idea, live numbers, what to try per role), Find records (filters, status chips, paging),
+Plain-language research dashboard in `frontend/` (sidebar layout, ink and orchid theme defined in `src/index.css`, Newsreader / Hanken Grotesk / JetBrains Mono fonts loaded from Google Fonts with system fallbacks). Tabs: Home (idea, live numbers, what to try per role), Find records (filters, status chips, paging),
 Change marks (workflow stage bar, only valid actions enabled, a security-demo toggle that lets you try forbidden actions), Blockchain trail (timeline with transaction ids and hash links),
 Check for tampering (verify + tamper demo with an Undo button), Results (T1-T6 table with plain explanations and a speed comparison). The System A / System B switch is at the top right.
 
