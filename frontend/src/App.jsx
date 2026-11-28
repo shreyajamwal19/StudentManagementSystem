@@ -109,14 +109,14 @@ function Login({ onLogin }) {
   };
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-ink-900 p-12 text-ink-100 lg:flex">
+      <div className="relative hidden flex-col justify-between overflow-hidden hero-glow p-12 text-ink-100 lg:flex">
         <div className="flex items-center gap-3"><Mark size="size-9" /><span className="font-display text-lg">Academic Records</span></div>
         <div>
           <p className="font-display text-5xl font-medium leading-[1.1] text-white">Marks you can prove were never quietly changed.</p>
           <p className="mt-5 max-w-md leading-relaxed text-ink-300">Every mark stays in a normal database. Its fingerprint is written to a Hyperledger Besu blockchain, so a secret edit shows up the next time anyone checks.</p>
         </div>
         <svg viewBox="0 0 520 70" className="w-full max-w-lg text-ink-700" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (<g key={i}><rect x={8 + i * 130} y="12" width="92" height="46" rx="10" />{i < 3 && <path d={`M${100 + i * 130} 35h38`} strokeDasharray="4 4" />}</g>))}
+          {[0, 1, 2, 3].map((i) => (<g key={i}><rect x={8 + i * 130} y="12" width="92" height="46" rx="10" />{i < 3 && <path d={`M${100 + i * 130} 35h38`} strokeDasharray="4 4" className="flow" />}</g>))}
           <rect x="398" y="12" width="92" height="46" rx="10" className="text-orchid-600" stroke="currentColor" />
         </svg>
       </div>
@@ -140,6 +140,63 @@ function Login({ onLogin }) {
   );
 }
 
+/* ---------- interactive pieces ---------- */
+function Count({ n }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (n == null) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) { setV(n); return undefined; }
+    let raf, t0;
+    const step = (t) => { if (t0 === undefined) t0 = t; const p = Math.min(1, (t - t0) / 900); setV(Math.round(n * (1 - Math.pow(1 - p, 3)))); if (p < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+  return <>{v.toLocaleString()}</>;
+}
+
+async function sha(text) {
+  try {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  } catch {   // very old browsers / insecure origins: a simple stand-in so the toy still works
+    let h = 2166136261; for (const c of text) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16).padStart(8, "0").repeat(8);
+  }
+}
+const SEED = [["ST0001", "CS101", 15], ["ST0002", "CS101", 18], ["ST0003", "CS102", 12], ["ST0004", "CS102", 19]];
+async function chainOf(marks) {
+  const out = []; let prev = "0".repeat(64);
+  for (let i = 0; i < SEED.length; i++) { prev = await sha(`${prev}|${SEED[i][0]}|${SEED[i][1]}|${marks[i]}`); out.push(prev); }
+  return out;
+}
+// A toy chain that runs in the browser (real SHA-256): edit a mark and watch the fingerprints, and every later link, break.
+function Playground() {
+  const base = SEED.map((r) => r[2]);
+  const [marks, setMarks] = useState(base), [cur, setCur] = useState([]), [saved, setSaved] = useState([]);
+  useEffect(() => { let live = true; chainOf(base).then((h) => live && setSaved(h)); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; chainOf(marks).then((h) => live && setCur(h)); return () => { live = false; }; }, [marks]);
+  const broken = SEED.map((_, i) => !!cur[i] && !!saved[i] && cur[i] !== saved[i]);
+  const first = broken.indexOf(true);
+  const edit = (i, v) => { const n = Math.max(0, Math.min(20, Number(v))); if (Number.isNaN(n)) return; setMarks(marks.map((m, j) => (j === i ? n : m))); };
+  return (
+    <Card title="Try breaking the chain" hint="A small blockchain running right here. Change any mark and compare its fingerprint with the saved copy.">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {SEED.map(([sid, course], i) => (
+          <div key={sid} className={`relative rounded-xl border-2 p-4 transition-colors ${broken[i] ? (i === first ? "border-alarm-600 bg-alarm-100" : "border-gold-700 bg-gold-100") : "border-seal-600 bg-seal-100"}`}>
+            {i > 0 && <span className={`absolute -left-3 top-1/2 hidden h-0.5 w-3 lg:block ${broken[i] ? "bg-alarm-600" : "bg-seal-600"}`} aria-hidden="true" />}
+            <p className="text-xs font-medium text-ink-700">Block {i + 1}: {sid}, {course}</p>
+            <div className="my-2 flex items-baseline gap-1"><input type="number" min="0" max="20" value={marks[i]} onChange={(e) => edit(i, e.target.value)} aria-label={`Marks for ${sid}`} className="w-16 rounded-lg border border-ink-200 bg-white px-2 py-1 font-display text-2xl" /><span className="text-sm text-ink-500">/ 20</span></div>
+            <p className="mb-0.5 text-[11px] text-ink-500">Fingerprint now</p>
+            {cur[i] && <HashDiff a={cur[i].slice(0, 14)} b={(saved[i] || "").slice(0, 14)} />}
+            <p className={`mt-2 text-xs font-semibold ${broken[i] ? (i === first ? "text-alarm-700" : "text-gold-700") : "text-seal-700"}`}>{!broken[i] ? "Matches the saved copy" : i === first ? "Altered" : "Broken by an earlier edit"}</p>
+          </div>))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3"><p role="status" className="flex-1 text-sm text-ink-700">{first < 0 ? "All four blocks match the saved copy. Change a mark to see what happens." : `Block ${first + 1} was edited. Its fingerprint no longer matches, and every block after it breaks too, because each fingerprint includes the one before.`}</p>
+        <Btn tone="quiet" disabled={first < 0} onClick={() => setMarks(base)}>Restore marks</Btn></div>
+    </Card>
+  );
+}
+
 /* ---------- home ---------- */
 const TRY = {
   FACULTY: ["Open “Find records” and pick an Entered record (try CS101).", "Change the marks, then submit for review.", "Switch on “Try things I should not be allowed to do” and press Approve: the system refuses.", "Open the Blockchain trail to see every step recorded."],
@@ -154,12 +211,13 @@ function Home({ role, go }) {
   const live = o?.chain;
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-3xl font-display text-3xl font-medium leading-snug text-ink-900">Marks live in a database. Their fingerprints live on a blockchain. If the two ever disagree, you know someone changed the data.</p>
+      <div className="hero-glow rounded-2xl p-8 text-white md:p-10"><p className="max-w-3xl font-display text-3xl font-medium leading-snug md:text-4xl">Marks live in a database. Their fingerprints live on a blockchain. If the two ever disagree, you know someone changed the data.</p></div>
+      <Playground />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Live numbers">
           {o ? (<dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-2 text-sm">
-            <dt className="text-ink-500">Records stored</dt><dd className="font-display text-2xl">{total?.toLocaleString()}</dd>
-            <dt className="text-ink-500">On the blockchain</dt><dd className="font-display text-2xl">{o.records_anchored?.toLocaleString()}</dd>
+            <dt className="text-ink-500">Records stored</dt><dd className="font-display text-2xl"><Count n={total} /></dd>
+            <dt className="text-ink-500">On the blockchain</dt><dd className="font-display text-2xl"><Count n={o.records_anchored} /></dd>
             <dt className="text-ink-500">Latest block</dt><dd className="flex items-center gap-2"><span className={`size-2 rounded-full ${live ? "bg-seal-600" : "bg-alarm-600"}`} />{live ? live.block_number : "blockchain not reachable"}</dd>
             <dt className="text-ink-500">Network</dt><dd>{live ? `QBFT, chain ${live.chain_id}` : "none"}</dd></dl>)
             : <p className="text-sm text-ink-500">{role === "STUDENT" ? "Live numbers are not shown to students." : "Loading…"}</p>}
@@ -275,7 +333,7 @@ function Workflow({ system, role, rid, go }) {
         <Input label="Reason (for reject and correction requests)" placeholder="e.g. re-evaluation" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
       <h3 className="mb-2 mt-6 font-display text-lg font-medium">Actions available to you ({ROLE_NAME[role]})</h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map(([k, a]) => { const w = why(a); const mine = a.role === role; return (
-        <div key={k} className={`flex flex-col gap-1.5 rounded-lg border p-3 ${w ? "border-ink-100 bg-ink-50" : "border-ink-200 bg-white"}`}>
+        <div key={k} className={`flex flex-col gap-1.5 rounded-lg border p-3 ${w ? "border-ink-100 bg-ink-50" : "border-ink-200 bg-white transition hover:-translate-y-0.5 hover:border-orchid-600"}`}>
           <Btn disabled={busy || (!force && !!w)} title={w || a.help} onClick={() => run(k)} tone={mine ? "primary" : "danger"}>{a.label}</Btn>
           <p className="text-xs leading-snug text-ink-500">{w || a.help}</p></div>); })}</div>
       {nothing && <p className="mt-3 text-sm text-ink-500">No action is possible for you on this record right now. Each greyed action says why.</p>}
@@ -302,7 +360,7 @@ function History({ system, rid, go }) {
       {!rows && !err && <div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-ink-100" />)}</div>}
       <ol className="mt-2">
         {(rows || []).map((r, i) => (
-          <li key={r.version_no} className="relative flex gap-4 pb-6 last:pb-0">
+          <li key={r.version_no} className="rise relative flex gap-4 pb-6 last:pb-0" style={{ "--i": i }}>
             {i < rows.length - 1 && <span className="absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5 bg-ink-200" aria-hidden="true" />}
             <span className="relative z-10 grid size-8 shrink-0 place-items-center rounded-full bg-ink-900 text-xs font-bold text-white">{r.version_no}</span>
             {system === "b" ? (
@@ -324,7 +382,7 @@ function History({ system, rid, go }) {
 const Seal = ({ ok }) => {
   const c = ok ? "#1e8e6a" : "#d1344f";
   return (
-    <svg viewBox="0 0 96 96" className="seal-in size-24 shrink-0" role="img" aria-label={ok ? "Record intact" : "Record altered"}>
+    <svg viewBox="0 0 96 96" className={`${ok ? "seal-in" : "seal-bad"} size-24 shrink-0`} role="img" aria-label={ok ? "Record intact" : "Record altered"}>
       <circle cx="48" cy="48" r="44" fill="none" stroke={c} strokeWidth="3" strokeDasharray={ok ? "0" : "7 6"} />
       <circle cx="48" cy="48" r="35" fill={ok ? "#ddf3ea" : "#fbe4e8"} />
       <path d={ok ? "M32 49l10 10 22-24" : "M34 34l28 28M62 34L34 62"} fill="none" stroke={c} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
@@ -425,7 +483,7 @@ export default function App() {
   const title = TABS.find(([k]) => k === tab)[1];
   return (
     <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr]">
-      <aside className="flex items-center justify-between gap-3 bg-ink-900 px-4 py-3 text-ink-100 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:justify-start md:px-4 md:py-6">
+      <aside className="flex items-center justify-between gap-3 side-glow px-4 py-3 text-ink-100 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:justify-start md:px-4 md:py-6">
         <div className="flex items-center gap-2.5 md:px-2"><Mark /><span className="font-display text-lg leading-tight text-white">Academic Records</span></div>
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-ink-700 bg-ink-900 px-1 pb-[env(safe-area-inset-bottom)] md:static md:mt-8 md:flex-col md:justify-start md:gap-1 md:border-0 md:bg-transparent md:p-0">
           {tabs.map(([k, l, ic]) => (<button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined}
@@ -445,12 +503,14 @@ export default function App() {
             {[["a", "System A", "normal database"], ["b", "System B", "database + blockchain"]].map(([k, n, d]) => (
               <button key={k} aria-pressed={system === k} onClick={() => setSystem(k)} className={`rounded-lg px-3 py-1.5 text-left ${system === k ? "bg-white font-semibold text-ink-900" : "text-ink-500 hover:text-ink-900"}`}>{n}<span className="block text-[11px] font-normal text-ink-500">{d}</span></button>))}</div>
         </header>
+        <div key={tab} className="page-in">
         {tab === "home" && <Home role={user.role} go={setTab} />}
         {tab === "records" && <Records system={system} selected={rid} onSelect={setRid} go={setTab} />}
         {tab === "work" && <Workflow system={system} role={user.role} rid={rid} go={setTab} />}
         {tab === "hist" && <History system={system} rid={rid} go={setTab} />}
         {tab === "verify" && <Verify system={system} rid={rid} role={user.role} demo={demo} go={setTab} />}
         {tab === "results" && <Results />}
+        </div>
       </main>
     </div>
   );

@@ -43,3 +43,17 @@ body { font-family: var(--font-sans); color: var(--color-ink-900); -webkit-font-
 @keyframes seal-in { from { transform: scale(1.35) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .seal-in { animation: seal-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @media (prefers-reduced-motion: reduce) { .seal-in { animation: none; } * { scroll-behavior: auto; } }
+
+/* atmosphere */
+.hero-glow { background: radial-gradient(60rem 30rem at 85% -20%, #5b2a77 0, transparent 60%), radial-gradient(40rem 24rem at -10% 120%, #b83b7e55 0, transparent 60%), #1b1838; }
+.side-glow { background: radial-gradient(22rem 18rem at 0% 100%, #4a2370 0, transparent 70%), #1b1838; }
+
+/* motion: page changes, staggered trail, flowing links, a shake when a seal breaks */
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes flow { to { stroke-dashoffset: -8; } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.page-in { animation: rise 280ms ease both; }
+.rise { animation: rise 380ms ease both; animation-delay: calc(var(--i, 0) * 70ms); }
+.flow { animation: flow 0.9s linear infinite; }
+.seal-bad { animation: seal-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both, shake 360ms 440ms ease both; }
+@media (prefers-reduced-motion: reduce) { .page-in, .rise, .flow, .seal-bad { animation: none; } }

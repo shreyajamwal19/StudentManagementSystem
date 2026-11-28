@@ -68,3 +68,13 @@ test("failed login shows an error and keeps the sign-in form", async () => {
   fireEvent.click(screen.getByText("Sign in", { selector: "button" }));
   await waitFor(() => expect(screen.getByText(/Please sign in again/)).toBeTruthy());
 });
+
+test("playground: editing one mark flags that block and breaks the chain after it", async () => {
+  await signIn();
+  fireEvent.change(screen.getByLabelText("Marks for ST0002"), { target: { value: "20" } });
+  await screen.findByText(/Block 2 was edited/);
+  expect(screen.getByText("Altered")).toBeTruthy();
+  expect(screen.getAllByText("Broken by an earlier edit").length).toBe(2);
+  fireEvent.click(screen.getByText("Restore marks"));
+  await screen.findByText(/All four blocks match/);
+});
