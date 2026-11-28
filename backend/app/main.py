@@ -8,7 +8,7 @@ from pydantic import BaseModel
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from .db import connection
-from .security import User, create_token, current_user, verify_password
+from .security import User, create_token, current_user, hash_password, verify_password
 from .service import ApiError, MarksService
 from .service_b import MarksServiceB
 
@@ -19,6 +19,7 @@ class LoginRequest(BaseModel):
     password: str
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+_DUMMY_HASH = hash_password("not-a-real-password")
 
 class TamperRequest(BaseModel):
     record_id: str
@@ -38,7 +39,10 @@ def login(body: LoginRequest):
     with connection() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute("SELECT username, password_hash, role, faculty_id, student_id FROM users WHERE username = %s", (body.username,))
         row = cur.fetchone()
-    if row is None or not verify_password(body.password, row["password_hash"]):
+    if row is None:
+        verify_password(body.password, _DUMMY_HASH)     # same work as a real check, so timing does not reveal valid usernames
+        raise HTTPException(401, "Invalid credentials")
+    if not verify_password(body.password, row["password_hash"]):
         raise HTTPException(401, "Invalid credentials")
     u = User(row["username"], row["role"], row["faculty_id"], row["student_id"])
     return {"access_token": create_token(u), "token_type": "bearer", "role": u.role}

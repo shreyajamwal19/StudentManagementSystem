@@ -76,7 +76,11 @@ class Chain:
             self._resync(acct)
             raise ChainError(f"submit failed: {e}")
         submit_ms = (time.perf_counter() - t0) * 1000
-        r = self.w3.eth.wait_for_transaction_receipt(txh, timeout=120, poll_latency=0.1)
+        try:
+            r = self.w3.eth.wait_for_transaction_receipt(txh, timeout=120, poll_latency=0.1)
+        except Exception as e:
+            self._resync(acct)      # the locally allocated nonce may no longer match the chain
+            raise ChainError(f"no confirmation received from Besu: {type(e).__name__}")
         confirm_ms = (time.perf_counter() - t0) * 1000
         if r["status"] != 1:
             raise ChainError("transaction reverted on Besu (contract rule rejected it)")

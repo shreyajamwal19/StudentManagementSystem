@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api, login, setToken } from "./api.js";
+import { api, login, setToken, setUnauthorizedHandler } from "./api.js";
 
 /* ---------- small helpers ---------- */
 const short = (h) => (h ? `${h.slice(0, 8)}…${h.slice(-4)}` : "");
@@ -176,8 +176,8 @@ function Workflow({ system, role, rid, go }) {
   if (!rid) return <Card title="Change marks"><p className="text-sm text-slate-500">Choose a record first.</p><Btn className="mt-3" onClick={() => go("records")}>Find records</Btn></Card>;
   const run = async (action) => {
     setBusy(true);
-    try { setErr(""); setRes(await api(`/api/${system}/records/${rid}/actions/${action}`, { method: "POST", body: { marks: marks || undefined, reason: reason || undefined } })); await load(); }
-    catch (e) { setErr(friendly(e)); setRes(null); } finally { setBusy(false); }
+    try { setErr(""); setRes(await api(`/api/${system}/records/${rid}/actions/${action}`, { method: "POST", body: { marks: marks || undefined, reason: reason || undefined } })); setMarks(""); setReason(""); await load(); }
+    catch (e) { setErr(friendly(e)); setRes(null); await load(); } finally { setBusy(false); }
   };
   const list = Object.entries(ACTIONS).filter(([, a]) => force || a.role === role);
   const why = (a) => (a.role !== role ? `Needs the ${ROLE_NAME[a.role]} role` : rec && !a.from.includes(rec.status) ? `Only when the record is ${a.from.join(" / ")}` : null);
@@ -195,7 +195,7 @@ function Workflow({ system, role, rid, go }) {
       {!force && list.every(([, a]) => why(a)) && <p className="mt-2 text-xs text-slate-500">No action is possible for you on this record right now (hover a greyed button to see why).</p>}
       <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
         <span>Try things I should <b>not</b> be allowed to do (security demo — the server must refuse)</span></label>
-      {err && <Note>{err}<br /><span className="text-xs">This is the security rule working — nothing was changed.</span></Note>}
+      {err && <Note>{err}{/^(Blocked|Invalid input)/.test(err) && <><br /><span className="text-xs">This is the rule working — nothing was changed.</span></>}</Note>}
       {res && (<Note tone="green"><p className="font-semibold">Done. New status: {res.status} · marks {res.marks_obtained} · version {res.version_no}</p>
         {res.tx_hash && <p className="mt-1">Saved on the blockchain: transaction <span className="font-mono text-xs">{short(res.tx_hash)}</span> in block {res.block_number}.</p>}
         <p className="mt-1 text-xs">Time taken (ms): total {res.timings_ms.total_ms} — database {res.timings_ms.db_ms}{system === "b" ? `, blockchain check ${res.timings_ms.verify_ms}, wait for blockchain ${res.timings_ms.confirm_ms}` : ""}</p>
@@ -312,13 +312,15 @@ function Results() {
 const TABS = [["home", "Home"], ["records", "Find records"], ["work", "Change marks"], ["hist", "Blockchain trail"], ["verify", "Check for tampering"], ["results", "Results"]];
 export default function App() {
   const [user, setUser] = useState(null), [tab, setTab] = useState("home"), [system, setSystem] = useState("b"), [rid, setRid] = useState(null), [demo, setDemo] = useState(false);
+  const signOut = () => { setToken(null); setUser(null); setTab("home"); setRid(null); setDemo(false); };
+  useEffect(() => { setUnauthorizedHandler(signOut); return () => setUnauthorizedHandler(null); }, []);
   useEffect(() => { if (user && user.role !== "STUDENT") api("/api/overview").then((o) => setDemo(o.demo_mode)).catch(() => {}); }, [user]);
   if (!user) return <Login onLogin={setUser} />;
   const tabs = user.role === "STUDENT" ? TABS.filter(([k]) => ["home", "records", "hist"].includes(k)) : TABS;
   return (
     <div className="mx-auto max-w-6xl p-4">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-lg font-bold">Academic Records Prototype</h1><p className="text-xs text-slate-500">Signed in as <b>{user.username}</b> — {ROLE_NAME[user.role]} · <button className="underline" onClick={() => { setToken(null); setUser(null); }}>Sign out</button></p></div>
+        <div><h1 className="text-lg font-bold">Academic Records Prototype</h1><p className="text-xs text-slate-500">Signed in as <b>{user.username}</b> — {ROLE_NAME[user.role]} · <button className="underline" onClick={signOut}>Sign out</button></p></div>
         <div className="flex items-center gap-1 rounded-xl bg-slate-200 p-1 text-sm" title="Choose which system you are looking at">
           {[["a", "System A", "normal database"], ["b", "System B", "database + blockchain"]].map(([k, n, d]) => (
             <button key={k} onClick={() => setSystem(k)} className={`rounded-lg px-3 py-1.5 text-left ${system === k ? "bg-white shadow font-semibold" : "text-slate-600"}`}>{n}<span className="block text-[10px] font-normal text-slate-500">{d}</span></button>))}</div>
